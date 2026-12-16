@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CODM // Tactical Weapon Grind Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Rajdhani para toque táctico -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <!-- html2canvas para descargar tarjeta como PNG -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            tactical: ['Rajdhani', 'sans-serif'],
+          },
+          colors: {
+            codm: {
+              bg: '#090b0e',
+              panel: '#11151c',
+              card: '#161b24',
+              border: '#252d3a',
+              accent: '#f59e0b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #090b0e;
+      color: #e2e8f0;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(245, 158, 11, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(239, 68, 68, 0.05) 0%, transparent 40%);
+    }
+
+    /* Scrollbar personalizada estilo táctico */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b0e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2d3748;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4a5568;
+    }
+
+    /* Patrón sutil de rejilla táctica en la tarjeta */
+    .tactical-grid {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    }
+
+    /* Animación suave para mensajes */
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-slide {
+      animation: fadeSlide 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Notificación Toast Flotante (Reemplazo de alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de Modo Captura Limpia -->
+  <div id="captureModal" class="fixed inset-0 z-40 hidden bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-md flex flex-col items-center gap-4">
+      <div class="flex items-center justify-between w-full text-xs text-slate-400 px-1">
+        <span><i class="fa-solid fa-camera mr-1.5 text-amber-400"></i> Vista limpia lista para captura de pantalla</span>
+        <button onclick="closeCaptureModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium transition cursor-pointer">
+          <i class="fa-solid fa-xmark mr-1"></i> Cerrar
+        </button>
+      </div>
+      <!-- Aquí se clona la tarjeta de resumen -->
+      <div id="captureModalContent" class="w-full"></div>
+      <button onclick="downloadSummaryPNG()" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+        <i class="fa-solid fa-download"></i> Descargar Imagen PNG
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra Superior -->
+  <header id="mainHeader" class="border-b border-codm-border bg-codm-panel/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-amber-500/20">
+          <i class="fa-solid fa-crosshairs text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-tactical font-bold text-xl sm:text-2xl tracking-wider uppercase text-white leading-none">
+              CODM <span class="text-amber-400">GRIND</span> TRACKER
+            </h1>
+            <span class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              v1.0
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Planificador táctico de planos, sorteos y camuflajes</p>
+        </div>
+      </div>
+
+      <!-- Navegación de Pestañas -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Indicador de detección de archivo externo armas.js / armas.json -->
+        <div id="externalFileBadge" class="px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition">
+          <span id="externalFileDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="externalFileText">Verificando armas.js...</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-codm-bg p-1 rounded-xl border border-codm-border">
+          <button id="tabTrackerBtn" onclick="switchTab('tracker')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-codm-card text-white shadow cursor-pointer">
+            <i class="fa-solid fa-sliders text-amber-400"></i>
+            <span>Planificador</span>
+          </button>
+          <button id="tabGithubBtn" onclick="switchTab('github')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-white cursor-pointer">
+            <i class="fa-brands fa-github text-slate-300"></i>
+            <span>Archivo armas.js</span>
+            <span id="weaponCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================== -->
+    <!-- VISTA 1: PLANIFICADOR Y TARJETA DE RESUMEN -->
+    <!-- ========================================== -->
+    <div id="viewTracker" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- COLUMNA IZQUIERDA: FORMULARIO DE CONFIGURACIÓN (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col gap-5">
+
+        <!-- Bloque 1: Rareza / Camuflaje -->
+        <div class="bg-codm-panel border border-codm-border rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-tactical font-bold text-lg uppercase tracking-wider text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 text-xs flex items-center justify-center border border-amber-500/30">1</span>
+              Rareza / Camuflaje
+            </h2>
+            <span class="text-xs text-slate-500">COD: Mobile</span>
+          </div>
+
+          <!-- Selector Visual de Rarezas y Camuflajes -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-xs font-medium text-slate-300">
+                Rareza del Plano o Camuflaje
+              </label>
+              <span id="selectedRarityLabel" class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md">
+                Mítica
+              </span>
+            </div>
+
+            <!-- Pestaña rápida: Rarezas vs Camuflajes -->
+            <div class="flex gap-2 mb-2.5">
+              <button type="button" onclick="filterRarityGroup('all')" id="rGroupAll" class="rarity-group-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-white border border-slate-700 cursor-pointer">
+                Todas
+              </button>
+              <button type="button" onclick="filterRarityGroup('plano')" id="rGroupPlano" class="rarity-group-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-codm-bg text-slate-400 hover:text-white border border-codm-border cursor-pointer">
+                Rarezas de Plano
+              </button>
+              <button type="button" onclick="filterRarityGroup('camuflaje')" id="rGroupCamo" class="rarity-group-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-codm-bg text-slate-400 hover:text-white border border-codm-border cursor-pointer">
+                Camuflajes
+              </button>
+            </div>
+
+            <!-- Grid de Rarezas -->
+            <div id="rarityGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Bloque 2: Buscador de Arma Base + Nombre de Skin Opcional -->
+        <div class="bg-codm-panel border border-codm-border rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-tactical font-bold text-lg uppercase tracking-wider text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 text-xs flex items-center justify-center border border-amber-500/30">2</span>
+              Selección de Arma
+            </h2>
+            <span id="selectedWeaponBadge" class="text-xs font-semibold text-slate-400 bg-codm-bg border border-codm-border px-2.5 py-1 rounded-lg">
+              Sin seleccionar
+            </span>
+          </div>
+
+          <!-- Filtro por Categoría + Buscador de Texto -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-3">
+            <div class="sm:col-span-5">
+              <label for="categoryFilter" class="block text-xs font-medium text-slate-400 mb-1">Categoría</label>
+              <select
+                id="categoryFilter"
+                class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none transition cursor-pointer"
+              >
+                <option value="ALL">Todas las categorías</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-7">
+              <label for="weaponSearchInput" class="block text-xs font-medium text-slate-400 mb-1">Buscar arma base</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                  <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+                <input
+                  type="text"
+                  id="weaponSearchInput"
+                  placeholder="Escribe para buscar un arma del archivo JS..."
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl pl-9 pr-8 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+                <button
+                  type="button"
+                  id="clearSearchBtn"
+                  onclick="clearWeaponSearch()"
+                  class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-white cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <i class="fa-solid fa-circle-xmark text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lista interactiva de armas filtradas (viene exclusivamente de armas.js / armas.json) -->
+          <div id="weaponListContainer" class="max-h-44 overflow-y-auto bg-codm-bg border border-codm-border rounded-xl p-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-4">
+            <!-- Botones de armas inyectados dinámicamente -->
+          </div>
+
+          <!-- Nombre específico de la Skin / Plano (Opcional) -->
+          <div>
+            <label for="skinNameInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+              Nombre de la Skin / Plano <span class="text-slate-500">(Opcional)</span>
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+              </span>
+              <input
+                type="text"
+                id="skinNameInput"
+                placeholder="Ej. Grim Ending, Zealot, Radiance (dejar vacío si no aplica)"
+                maxlength="40"
+                class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque 3: Método de Grindeo Dinámico -->
+        <div class="bg-codm-panel border border-codm-border rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-tactical font-bold text-lg uppercase tracking-wider text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 text-xs flex items-center justify-center border border-amber-500/30">3</span>
+              Método de Grindeo
+            </h2>
+          </div>
+
+          <!-- Selector de 4 Modos: Ruleta, Fragmentos, Intercambio, Misiones -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 bg-codm-bg border border-codm-border rounded-xl mb-5">
+            <button
+              type="button"
+              id="modeBtnRoulette"
+              onclick="setGrindMode('roulette')"
+              class="grind-mode-btn py-2.5 px-2 rounded-lg text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition cursor-pointer bg-codm-card text-amber-400 border border-amber-500/30 shadow"
+            >
+              <i class="fa-solid fa-dharmachakra"></i>
+              <span>Ruleta</span>
+            </button>
+
+            <button
+              type="button"
+              id="modeBtnFragments"
+              onclick="setGrindMode('fragments')"
+              class="grind-mode-btn py-2.5 px-2 rounded-lg text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition cursor-pointer text-slate-400 hover:text-white"
+            >
+              <i class="fa-solid fa-puzzle-piece"></i>
+              <span>Fragmentos</span>
+            </button>
+
+            <button
+              type="button"
+              id="modeBtnExchange"
+              onclick="setGrindMode('exchange')"
+              class="grind-mode-btn py-2.5 px-2 rounded-lg text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition cursor-pointer text-slate-400 hover:text-white"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>Intercambio</span>
+            </button>
+
+            <button
+              type="button"
+              id="modeBtnMissions"
+              onclick="setGrindMode('missions')"
+              class="grind-mode-btn py-2.5 px-2 rounded-lg text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition cursor-pointer text-slate-400 hover:text-white"
+            >
+              <i class="fa-solid fa-bullseye"></i>
+              <span>Misiones</span>
+            </button>
+          </div>
+
+          <!-- PANEL A: RULETA / SORTEO (CP) -->
+          <div id="panelRoulette" class="space-y-4 animate-fade-slide">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="rouletteDate" class="block text-xs font-medium text-slate-400 mb-1">
+                  Fecha de salida / regreso <span class="text-slate-600">(Opcional)</span>
+                </label>
+                <input
+                  type="date"
+                  id="rouletteDate"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="rouletteTotalSpins" class="block text-xs font-medium text-slate-400 mb-1">
+                  Total de giros del sorteo
+                </label>
+                <input
+                  type="number"
+                  id="rouletteTotalSpins"
+                  min="1"
+                  max="100"
+                  placeholder="Ej. 10"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="rouletteCurrentSpins" class="block text-xs font-medium text-slate-400 mb-1">
+                  Giros ya realizados
+                </label>
+                <input
+                  type="number"
+                  id="rouletteCurrentSpins"
+                  min="0"
+                  max="100"
+                  placeholder="Ej. 3"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="rouletteCostType" class="block text-xs font-medium text-slate-400 mb-1">
+                  Cálculo de CP
+                </label>
+                <select
+                  id="rouletteCostType"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none transition cursor-pointer"
+                >
+                  <option value="per_spin">CP promedio por giro</option>
+                  <option value="remaining_total">CP restantes exactos</option>
+                </select>
+              </div>
+
+              <div>
+                <label id="rouletteCpLabel" for="rouletteCpValue" class="block text-xs font-medium text-slate-400 mb-1">
+                  CP por giro
+                </label>
+                <div class="relative">
+                  <input
+                    type="number"
+                    id="rouletteCpValue"
+                    min="0"
+                    step="10"
+                    placeholder="Ej. 800"
+                    class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                  />
+                  <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-xs font-bold text-amber-400">CP</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Caja de cálculo automático de Ruleta -->
+            <div class="bg-codm-bg/80 border border-codm-border rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Giros faltantes</span>
+                <span id="calcSpinsLeft" class="font-tactical font-bold text-xl text-white">0 giros</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Inversión estimada restante</span>
+                <span id="calcCpLeft" class="font-tactical font-bold text-xl text-amber-400">0 CP</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL B: FRAGMENTOS / PIEZAS / CANJE DIRECTO -->
+          <div id="panelFragments" class="hidden space-y-4 animate-fade-slide">
+            <div>
+              <label for="fragItemName" class="block text-xs font-medium text-slate-400 mb-1">
+                Nombre del fragmento, ficha o moneda de evento
+              </label>
+              <input
+                type="text"
+                id="fragItemName"
+                placeholder="Ej. Fragmentos Míticos, Fichas de Torneo, Créditos..."
+                class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="fragCurrent" class="block text-xs font-medium text-slate-400 mb-1">
+                  Cantidad que ya tienes
+                </label>
+                <input
+                  type="number"
+                  id="fragCurrent"
+                  min="0"
+                  placeholder="Ej. 65"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="fragTotal" class="block text-xs font-medium text-slate-400 mb-1">
+                  Meta total necesaria
+                </label>
+                <input
+                  type="number"
+                  id="fragTotal"
+                  min="1"
+                  placeholder="Ej. 100"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <!-- Caja de cálculo automático de Fragmentos -->
+            <div class="bg-codm-bg/80 border border-codm-border rounded-xl p-3.5 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Piezas faltantes</span>
+                <span id="calcFragLeft" class="font-tactical font-bold text-xl text-white">0 piezas</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Avance total</span>
+                <span id="calcFragPercent" class="font-tactical font-bold text-xl text-emerald-400">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL C: INTERCAMBIO / CONVERSIÓN DE OBJETOS -->
+          <div id="panelExchange" class="hidden space-y-4 animate-fade-slide">
+            <div>
+              <label for="exchSourceName" class="block text-xs font-medium text-slate-400 mb-1">
+                Nombre del objeto a entregar / intercambiar
+              </label>
+              <input
+                type="text"
+                id="exchSourceName"
+                placeholder="Ej. Monedas de evento / Cajas de suministro"
+                class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+              />
+            </div>
+
+            <!-- Tasa de conversión: X objetos entregados = Y fragmentos del arma -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="exchCostPerTrade" class="block text-xs font-medium text-slate-400 mb-1">
+                  Objetos que entregas por canje
+                </label>
+                <input
+                  type="number"
+                  id="exchCostPerTrade"
+                  min="1"
+                  placeholder="Ej. 10"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="exchRewardPerTrade" class="block text-xs font-medium text-slate-400 mb-1">
+                  Fragmentos del arma que recibes
+                </label>
+                <input
+                  type="number"
+                  id="exchRewardPerTrade"
+                  min="1"
+                  placeholder="Ej. 1"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <!-- Cantidad que tienes vs Meta total de fragmentos del arma -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="exchCurrentSource" class="block text-xs font-medium text-slate-400 mb-1">
+                  Cantidad que ya tienes del objeto
+                </label>
+                <input
+                  type="number"
+                  id="exchCurrentSource"
+                  min="0"
+                  placeholder="Ej. 250"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="exchTargetFragments" class="block text-xs font-medium text-slate-400 mb-1">
+                  Total de fragmentos del arma necesarios
+                </label>
+                <input
+                  type="number"
+                  id="exchTargetFragments"
+                  min="1"
+                  placeholder="Ej. 100"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <!-- Caja de cálculo automático de Intercambio -->
+            <div class="bg-codm-bg/80 border border-codm-border rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Puedes canjear ahora</span>
+                <span id="calcExchRedeemable" class="font-tactical font-bold text-xl text-emerald-400">0 frag.</span>
+              </div>
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Objetos faltantes</span>
+                <span id="calcExchMissingSource" class="font-tactical font-bold text-xl text-white">0 obj.</span>
+              </div>
+              <div class="sm:text-right">
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Estado del canje</span>
+                <span id="calcExchStatus" class="font-tactical font-bold text-lg text-amber-400">Pendiente</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL D: MISIONES / RETOS DE CAMUFLAJE -->
+          <div id="panelMissions" class="hidden space-y-4 animate-fade-slide">
+            <div>
+              <label for="missionDesc" class="block text-xs font-medium text-slate-400 mb-1">
+                Objetivo o reto principal
+              </label>
+              <input
+                type="text"
+                id="missionDesc"
+                placeholder="Ej. Tiros a la cabeza, Bajas sin accesorios, 10 bajas/partida..."
+                class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+              />
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label for="missionCurrent" class="block text-xs font-medium text-slate-400 mb-1">
+                  Progreso actual
+                </label>
+                <input
+                  type="number"
+                  id="missionCurrent"
+                  min="0"
+                  placeholder="Ej. 84"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="missionTotal" class="block text-xs font-medium text-slate-400 mb-1">
+                  Meta total
+                </label>
+                <input
+                  type="number"
+                  id="missionTotal"
+                  min="1"
+                  placeholder="Ej. 150"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <div>
+                <label for="missionUnit" class="block text-xs font-medium text-slate-400 mb-1">
+                  Unidad
+                </label>
+                <input
+                  type="text"
+                  id="missionUnit"
+                  placeholder="Ej. bajas / partidas"
+                  class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <!-- Caja de cálculo automático de Misiones -->
+            <div class="bg-codm-bg/80 border border-codm-border rounded-xl p-3.5 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Pendiente por completar</span>
+                <span id="calcMissionLeft" class="font-tactical font-bold text-xl text-white">0</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] uppercase tracking-wider text-slate-500 block">Completado</span>
+                <span id="calcMissionPercent" class="font-tactical font-bold text-xl text-cyan-400">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notas Tácticas Opcionales -->
+          <div class="mt-4 pt-4 border-t border-codm-border">
+            <label for="tacticalNotes" class="block text-xs font-medium text-slate-400 mb-1.5">
+              Notas tácticas / Mapa recomendado <span class="text-slate-600">(Opcional)</span>
+            </label>
+            <input
+              type="text"
+              id="tacticalNotes"
+              placeholder="Ej. Shipment Punto Caliente // Esperando evento de doble ficha"
+              maxlength="75"
+              class="w-full bg-codm-bg border border-codm-border focus:border-amber-500 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-600 outline-none transition"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- COLUMNA DERECHA: TARJETA DE RESUMEN TÁCTICA + LISTA GUARDADA (5 cols) -->
+      <aside class="lg:col-span-5 flex flex-col gap-5 lg:sticky lg:top-20">
+
+        <!-- Contenedor de la Tarjeta Exportable -->
+        <div class="bg-codm-panel border border-codm-border rounded-2xl p-4 sm:p-5 shadow-2xl">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-id-card-clip text-amber-400"></i>
+              Vista Previa de Resumen
+            </span>
+            <span class="text-[11px] text-slate-500">Se actualiza en vivo</span>
+          </div>
+
+          <!-- TARJETA PRINCIPAL QUE SE EXPORTA COMO PNG -->
+          <div
+            id="summaryCard"
+            class="relative overflow-hidden rounded-2xl bg-[#0d1017] tactical-grid border-2 p-5 transition-all duration-300"
+            style="border-color: #ef4444; box-shadow: 0 0 30px -8px rgba(239, 68, 68, 0.35);"
+          >
+            <!-- Resplandor superior dinámico según color de rareza -->
+            <div
+              id="cardTopGlow"
+              class="absolute -top-20 -right-20 w-52 h-52 rounded-full blur-3xl opacity-25 pointer-events-none transition-colors duration-300"
+              style="background-color: #ef4444;"
+            ></div>
+
+            <!-- Barra superior de la tarjeta: Juego & Rareza -->
+            <div class="relative flex items-center justify-between gap-2 pb-3.5 border-b border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-white/10 text-[10px] font-tactical font-bold tracking-widest uppercase text-slate-200">
+                  CALL OF DUTY: MOBILE
+                </span>
+              </div>
+
+              <!-- Insignia de Rareza con color dinámico -->
+              <span
+                id="cardRarityBadge"
+                class="px-3 py-1 rounded-full text-xs font-tactical font-bold uppercase tracking-wider border flex items-center gap-1.5"
+                style="background-color: rgba(239, 68, 68, 0.16); color: #ef4444; border-color: rgba(239, 68, 68, 0.45);"
+              >
+                <span id="cardRarityDot" class="w-2 h-2 rounded-full" style="background-color: #ef4444;"></span>
+                <span id="cardRarityText">MÍTICA</span>
+              </span>
+            </div>
+
+            <!-- Cuerpo Principal: Categoría, Arma Base y Skin Opcional (SIN NICK) -->
+            <div class="relative my-4">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cardWeaponCategory" class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                  Categoría
+                </span>
+              </div>
+
+              <h3 id="cardWeaponName" class="font-tactical font-bold text-3xl sm:text-4xl uppercase tracking-wide text-white mt-1 leading-none">
+                Selecciona un arma
+              </h3>
+
+              <!-- Nombre de Skin Opcional -->
+              <div id="cardSkinContainer" class="hidden mt-1.5 flex items-center gap-1.5">
+                <span class="text-xs text-slate-500">Plano / Skin:</span>
+                <span id="cardSkinName" class="text-sm font-semibold" style="color: #ef4444;"></span>
+              </div>
+            </div>
+
+            <!-- Bloque de Progreso del Método de Grindeo -->
+            <div class="relative bg-black/40 border border-white/10 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span id="cardMethodTitle" class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-dharmachakra text-amber-400"></i>
+                  Sorteo / Ruleta
+                </span>
+                <span id="cardProgressRatio" class="font-tactical font-bold text-base text-white">
+                  0 / 0
+                </span>
+              </div>
+
+              <!-- Barra de progreso -->
+              <div class="w-full h-2.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-white/5">
+                <div
+                  id="cardProgressBar"
+                  class="h-full rounded-full transition-all duration-300"
+                  style="width: 0%; background-color: #ef4444;"
+                ></div>
+              </div>
+
+              <!-- Detalles clave en 2 columnas -->
+              <div id="cardDetailsGrid" class="grid grid-cols-2 gap-2 pt-1 text-xs">
+                <div class="bg-white/[0.03] rounded-lg p-2 border border-white/5">
+                  <span id="cardStat1Label" class="text-[10px] uppercase tracking-wider text-slate-400 block">Restante</span>
+                  <span id="cardStat1Value" class="font-tactical font-bold text-base text-white">—</span>
+                </div>
+                <div class="bg-white/[0.03] rounded-lg p-2 border border-white/5">
+                  <span id="cardStat2Label" class="text-[10px] uppercase tracking-wider text-slate-400 block">Detalle</span>
+                  <span id="cardStat2Value" class="font-tactical font-bold text-base text-amber-400">—</span>
+                </div>
+              </div>
+
+              <!-- Subdetalle extra -->
+              <div id="cardExtraInfo" class="text-[11px] text-slate-400 flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+                <span id="cardExtraLeft" class="truncate"><i class="fa-regular fa-calendar mr-1 text-slate-500"></i> Sin configurar</span>
+                <span id="cardExtraRight" class="font-semibold text-slate-300 shrink-0">0%</span>
+              </div>
+            </div>
+
+            <!-- Notas Tácticas (si el usuario escribió algo) -->
+            <div id="cardNotesBox" class="hidden relative mt-3 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 flex items-start gap-2">
+              <i class="fa-solid fa-quote-left text-[10px] text-slate-500 mt-0.5"></i>
+              <span id="cardNotesText" class="italic leading-snug"></span>
+            </div>
+
+            <!-- Pie de tarjeta discreto -->
+            <div class="relative mt-3.5 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-500">
+              <span>CODM GRIND TRACKER</span>
+              <span id="cardTimestamp">Hoy</span>
+            </div>
+          </div>
+
+          <!-- Botones de Acción: Descargar PNG, Modo Captura, Guardar en Lista -->
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <button
+              type="button"
+              onclick="downloadSummaryPNG()"
+              class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i class="fa-solid fa-image"></i>
+              <span>Descargar PNG</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="openCaptureModal()"
+              class="py-2.5 px-3 rounded-xl bg-codm-card hover:bg-slate-800 text-white border border-codm-border font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <i class="fa-solid fa-expand"></i>
+              <span>Modo Captura</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onclick="saveToActiveGoals()"
+            class="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <i class="fa-solid fa-bookmark"></i>
+            <span>Guardar en Mis Grindeos Activos</span>
+          </button>
+        </div>
+
+        <!-- Lista Rápida de Grindeos Guardados en localStorage -->
+        <div class="bg-codm-panel border border-codm-border rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-tactical font-bold text-base uppercase tracking-wider text-white flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-amber-400 text-xs"></i>
+              Mis Grindeos Guardados
+            </h3>
+            <span id="savedCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+          </div>
+
+          <div id="savedGoalsList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <!-- Elementos guardados se renderizan aquí -->
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+    <!-- =================================================== -->
+    <!-- VISTA 2: CONFIGURACIÓN Y PRUEBA DE ARCHIVO EXTERNO (armas.js / armas.json) -->
+    <!-- =================================================== -->
+    <div id="viewGithub" class="hidden max-w-5xl mx-auto space-y-5 animate-fade-slide">
+      <div class="bg-codm-panel border border-codm-border rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-codm-border">
+          <div>
+            <div class="flex items-center gap-2">
+              <i class="fa-brands fa-github text-xl text-white"></i>
+              <h2 class="font-tactical font-bold text-xl uppercase tracking-wider text-white">
+                Conexión de Archivo Externo (<code class="text-amber-400">armas.js</code> / <code class="text-amber-400">armas.json</code>)
+              </h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
+              Esta página no incluye armas fijas en su código. Al abrirse, busca automáticamente <code class="text-slate-200">./armas.js</code> o <code class="text-slate-200">./armas.json</code> en tu repositorio de GitHub (o puedes probar cargando tu archivo local aquí mismo).
+            </p>
+          </div>
+
+          <!-- Botones para probar archivo local o descargar plantilla -->
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition cursor-pointer flex items-center gap-1.5">
+              <i class="fa-solid fa-upload"></i>
+              <span>Cargar armas.js / .json local</span>
+              <input type="file" id="localWeaponFileInput" accept=".js,.json" class="hidden" onchange="handleLocalFileUpload(event)" />
+            </label>
+
+            <button
+              type="button"
+              onclick="downloadSampleArmasJS()"
+              class="px-3.5 py-2 rounded-xl bg-codm-bg hover:bg-slate-800 text-slate-200 border border-codm-border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+            >
+              <i class="fa-solid fa-file-arrow-down text-amber-400"></i>
+              <span>Descargar plantilla armas.js</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Estado detallado de la detección -->
+        <div id="detailedDetectionBox" class="p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <i id="detailedDetectionIcon" class="fa-solid fa-triangle-exclamation text-xl text-amber-400"></i>
+            <div>
+              <h3 id="detailedDetectionTitle" class="text-sm font-bold text-white">Estado del archivo externo</h3>
+              <p id="detailedDetectionDesc" class="text-xs text-slate-400 mt-0.5">Comprobando origen de datos...</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="retryAutoDetect()"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition cursor-pointer"
+          >
+            <i class="fa-solid fa-rotate mr-1"></i> Reintentar detección
+          </button>
+        </div>
+
+        <!-- Estructura esperada de armas.js -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+            Formato exacto que debe tener tu archivo <code class="text-amber-400">armas.js</code> en GitHub:
+          </h3>
+          <pre class="w-full font-mono text-xs bg-[#07090c] text-emerald-300 border border-codm-border rounded-xl p-4 overflow-x-auto leading-relaxed">// Guarda este archivo como "armas.js" en la misma carpeta que index.html en tu GitHub
+window.CODM_ARMAS = [
+  { nombre: "AK117", categoria: "Fusil de Asalto" },
+  { nombre: "AK-47", categoria: "Fusil de Asalto" },
+  { nombre: "CBR4", categoria: "Subfusil" },
+  { nombre: "DL Q33", categoria: "Francotirador" },
+  { nombre: "KRM-262", categoria: "Escopeta" },
+  { nombre: "MG42", categoria: "Ametralladora Ligera" },
+  { nombre: "SKS", categoria: "Tirador" }
+];</pre>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. RAREZAS OFICIALES DE CODM (LAS ARMAS VIENEN SOLO DE ARCHIVO EXTERNO)
+    // =========================================================================
+    const CODM_RARITIES = [
+      { id: "mitica", nombre: "Mítica", tipo: "plano", color: "#ef4444" },
+      { id: "prestigio", nombre: "Prestigio", tipo: "plano", color: "#f97316" },
+      { id: "legendaria", nombre: "Legendaria", tipo: "plano", color: "#eab308" },
+      { id: "epica", nombre: "Épica", tipo: "plano", color: "#a855f7" },
+      { id: "rara", nombre: "Rara", tipo: "plano", color: "#3b82f6" },
+      { id: "poco_comun", nombre: "Poco común", tipo: "plano", color: "#22c55e" },
+      { id: "comun", nombre: "Común", tipo: "plano", color: "#94a3b8" },
+      { id: "diamante", nombre: "Diamante", tipo: "camuflaje", color: "#38bdf8" },
+      { id: "damasco", nombre: "Damasco", tipo: "camuflaje", color: "#6366f1" },
+      { id: "platino", nombre: "Platino", tipo: "camuflaje", color: "#cbd5e1" },
+      { id: "oro", nombre: "Oro", tipo: "camuflaje", color: "#facc15" },
+      { id: "cristal_eter", nombre: "Cristal de Éter", tipo: "camuflaje", color: "#c084fc" },
+      { id: "torneo", nombre: "Torneo", tipo: "camuflaje", color: "#f43f5e" }
+    ];
+
+    // Lista de armas vacía por defecto: se llena únicamente al detectar armas.js / armas.json
+    let loadedWeapons = [];
+    let fileDetectionState = {
+      detected: false,
+      sourceName: ""
+    };
+
+    // =========================================================================
+    // 2. ESTADO DE LA APLICACIÓN (TODOS LOS CAMPOS INICIAN VACÍOS)
+    // =========================================================================
+    let state = {
+      rarityId: "mitica",
+      rarityGroupFilter: "all",
+      weaponName: "",
+      weaponCategory: "",
+      skinName: "",
+      grindMode: "roulette", // 'roulette' | 'fragments' | 'exchange' | 'missions'
+      // Datos de Ruleta (vacíos por defecto)
+      rouletteDate: "",
+      rouletteTotalSpins: "",
+      rouletteCurrentSpins: "",
+      rouletteCostType: "per_spin",
+      rouletteCpValue: "",
+      // Datos de Fragmentos (vacíos por defecto)
+      fragItemName: "",
+      fragCurrent: "",
+      fragTotal: "",
+      // Datos de Intercambio (vacíos por defecto)
+      exchSourceName: "",
+      exchCostPerTrade: "",
+      exchRewardPerTrade: "",
+      exchCurrentSource: "",
+      exchTargetFragments: "",
+      // Datos de Misiones (vacíos por defecto)
+      missionDesc: "",
+      missionCurrent: "",
+      missionTotal: "",
+      missionUnit: "",
+      // Notas
+      tacticalNotes: ""
+    };
+
+    let savedGoals = [];
+    const STORAGE_KEY_GOALS = "codm_grind_tracker_goals_v2";
+
+    // =========================================================================
+    // 3. INICIALIZACIÓN Y DETECCIÓN AUTOMÁTICA DE armas.js / armas.json
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      loadSavedGoalsFromStorage();
+      renderRarities();
+      syncInputsFromState();
+      updateCalculationsAndCard();
+      renderSavedGoals();
+      bindEvents();
+      detectExternalWeaponsFile();
+    });
+
+    function loadSavedGoalsFromStorage() {
+      try {
+        const storedGoals = localStorage.getItem(STORAGE_KEY_GOALS);
+        if (storedGoals) {
+          savedGoals = JSON.parse(storedGoals);
+        }
+      } catch (err) {
+        console.warn("No se pudieron cargar los grindeos guardados:", err);
+      }
+    }
+
+    // Intenta detectar ./armas.js mediante <script> y luego ./armas.json mediante fetch
+    function detectExternalWeaponsFile() {
+      updateFileDetectionUI(false, "Buscando armas.js...");
+
+      // 1. Verificar si ya existe window.CODM_ARMAS en memoria
+      if (Array.isArray(window.CODM_ARMAS) && window.CODM_ARMAS.length > 0) {
+        applyWeaponsList(window.CODM_ARMAS, "armas.js");
+        return;
+      }
+
+      // 2. Intentar inyectar <script src="./armas.js">
+      const oldScript = document.getElementById("dynamicArmasScript");
+      if (oldScript) oldScript.remove();
+
+      const script = document.createElement("script");
+      script.id = "dynamicArmasScript";
+      script.src = `./armas.js?t=${Date.now()}`;
+
+      script.onload = () => {
+        if (Array.isArray(window.CODM_ARMAS) && window.CODM_ARMAS.length > 0) {
+          applyWeaponsList(window.CODM_ARMAS, "armas.js");
+        } else {
+          tryFetchArmasJSON();
+        }
+      };
+
+      script.onerror = () => {
+        tryFetchArmasJSON();
+      };
+
+      document.head.appendChild(script);
+    }
+
+    async function tryFetchArmasJSON() {
+      try {
+        const response = await fetch(`./armas.json?t=${Date.now()}`);
+        if (!response.ok) throw new Error("No encontrado");
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : Array.isArray(data.armas) ? data.armas : [];
+
+        if (list.length > 0) {
+          applyWeaponsList(list, "armas.json");
+        } else {
+          markFileNotDetected();
+        }
+      } catch (err) {
+        markFileNotDetected();
+      }
+    }
+
+    function applyWeaponsList(rawList, sourceName) {
+      loadedWeapons = rawList
+        .map(item => {
+          if (typeof item === "string") {
+            return { nombre: item.trim(), categoria: "General" };
+          }
+          return {
+            nombre: String(item.nombre || item.name || "").trim(),
+            categoria: String(item.categoria || item.category || "General").trim()
+          };
+        })
+        .filter(w => w.nombre !== "");
+
+      if (loadedWeapons.length === 0) {
+        markFileNotDetected();
+        return;
+      }
+
+      fileDetectionState = { detected: true, sourceName };
+      updateFileDetectionUI(true, sourceName);
+      populateCategories();
+      renderWeaponsList();
+    }
+
+    function markFileNotDetected() {
+      loadedWeapons = [];
+      fileDetectionState = { detected: false, sourceName: "" };
+      updateFileDetectionUI(false, "");
+      populateCategories();
+      renderWeaponsList();
+    }
+
+    function updateFileDetectionUI(isDetected, sourceName) {
+      const badge = document.getElementById("externalFileBadge");
+      const dot = document.getElementById("externalFileDot");
+      const text = document.getElementById("externalFileText");
+
+      const detailBox = document.getElementById("detailedDetectionBox");
+      const detailIcon = document.getElementById("detailedDetectionIcon");
+      const detailTitle = document.getElementById("detailedDetectionTitle");
+      const detailDesc = document.getElementById("detailedDetectionDesc");
+
+      document.getElementById("weaponCountBadge").textContent = loadedWeapons.length;
+
+      if (isDetected) {
+        badge.className = "px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition bg-emerald-500/10 border-emerald-500/40 text-emerald-300";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = `Archivo ${sourceName} detectado (${loadedWeapons.length} armas)`;
+
+        detailBox.className = "p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 bg-emerald-500/10 border-emerald-500/30";
+        detailIcon.className = "fa-solid fa-circle-check text-xl text-emerald-400";
+        detailTitle.textContent = `Archivo "${sourceName}" detectado correctamente`;
+        detailDesc.textContent = `Se han cargado ${loadedWeapons.length} armas listas para buscar y seleccionar.`;
+      } else {
+        badge.className = "px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition bg-red-500/10 border-red-500/40 text-red-300 cursor-pointer";
+        badge.onclick = () => switchTab("github");
+        dot.className = "w-2 h-2 rounded-full bg-red-400";
+        text.textContent = "Archivo armas.js no detectado";
+
+        detailBox.className = "p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 bg-red-500/10 border-red-500/30";
+        detailIcon.className = "fa-solid fa-triangle-exclamation text-xl text-red-400";
+        detailTitle.textContent = "Archivo armas.js no detectado";
+        detailDesc.textContent = "Sube armas.js a tu repositorio de GitHub junto a este HTML o carga un archivo local arriba para probar.";
+      }
+    }
+
+    function retryAutoDetect() {
+      detectExternalWeaponsFile();
+      showToast("Buscando archivo externo armas.js...", "info");
+    }
+
+    // Permite probar cargando un archivo .js o .json desde el dispositivo del usuario
+    function handleLocalFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        try {
+          if (file.name.endsWith(".json")) {
+            const parsed = JSON.parse(content);
+            const list = Array.isArray(parsed) ? parsed : parsed.armas || [];
+            applyWeaponsList(list, file.name);
+            showToast(`Archivo ${file.name} cargado (${loadedWeapons.length} armas)`, "success");
+          } else {
+            // Evaluar archivo JS buscando window.CODM_ARMAS
+            window.CODM_ARMAS = undefined;
+            const fn = new Function(content);
+            fn();
+            if (Array.isArray(window.CODM_ARMAS) && window.CODM_ARMAS.length > 0) {
+              applyWeaponsList(window.CODM_ARMAS, file.name);
+              showToast(`Archivo ${file.name} detectado (${loadedWeapons.length} armas)`, "success");
+            } else {
+              throw new Error("El archivo JS debe definir window.CODM_ARMAS = [...]");
+            }
+          }
+        } catch (err) {
+          showToast(`Error leyendo ${file.name}: ${err.message}`, "error");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function downloadSampleArmasJS() {
+      const templateContent = `// Base de datos de armas para CODM Grind Tracker
+// Sube este archivo con el nombre "armas.js" a tu repositorio de GitHub
+window.CODM_ARMAS = [
+  { nombre: "AK117", categoria: "Fusil de Asalto" },
+  { nombre: "AK-47", categoria: "Fusil de Asalto" },
+  { nombre: "M4", categoria: "Fusil de Asalto" },
+  { nombre: "Krig 6", categoria: "Fusil de Asalto" },
+  { nombre: "Grau 5.56", categoria: "Fusil de Asalto" },
+  { nombre: "Type 19", categoria: "Fusil de Asalto" },
+  { nombre: "BP50", categoria: "Fusil de Asalto" },
+  { nombre: "CBR4", categoria: "Subfusil" },
+  { nombre: "Switchblade X9", categoria: "Subfusil" },
+  { nombre: "QQ9", categoria: "Subfusil" },
+  { nombre: "USS 9", categoria: "Subfusil" },
+  { nombre: "DL Q33", categoria: "Francotirador" },
+  { nombre: "Locus", categoria: "Francotirador" },
+  { nombre: "LW3-Tundra", categoria: "Francotirador" },
+  { nombre: "KRM-262", categoria: "Escopeta" },
+  { nombre: "HS0405", categoria: "Escopeta" },
+  { nombre: "MG42", categoria: "Ametralladora Ligera" },
+  { nombre: "Holger 26", categoria: "Ametralladora Ligera" },
+  { nombre: "SKS", categoria: "Tirador" }
+];
+`;
+      const blob = new Blob([templateContent], { type: "application/javascript;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "armas.js";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Plantilla armas.js descargada", "success");
+    }
+
+    // =========================================================================
+    // 4. VINCULACIÓN DE EVENTOS EN TIEMPO REAL
+    // =========================================================================
+    function bindEvents() {
+      const inputMap = [
+        ["skinNameInput", "skinName", "string"],
+        ["rouletteDate", "rouletteDate", "string"],
+        ["rouletteTotalSpins", "rouletteTotalSpins", "raw_num"],
+        ["rouletteCurrentSpins", "rouletteCurrentSpins", "raw_num"],
+        ["rouletteCostType", "rouletteCostType", "string"],
+        ["rouletteCpValue", "rouletteCpValue", "raw_num"],
+        ["fragItemName", "fragItemName", "string"],
+        ["fragCurrent", "fragCurrent", "raw_num"],
+        ["fragTotal", "fragTotal", "raw_num"],
+        ["exchSourceName", "exchSourceName", "string"],
+        ["exchCostPerTrade", "exchCostPerTrade", "raw_num"],
+        ["exchRewardPerTrade", "exchRewardPerTrade", "raw_num"],
+        ["exchCurrentSource", "exchCurrentSource", "raw_num"],
+        ["exchTargetFragments", "exchTargetFragments", "raw_num"],
+        ["missionDesc", "missionDesc", "string"],
+        ["missionCurrent", "missionCurrent", "raw_num"],
+        ["missionTotal", "missionTotal", "raw_num"],
+        ["missionUnit", "missionUnit", "string"],
+        ["tacticalNotes", "tacticalNotes", "string"]
+      ];
+
+      inputMap.forEach(([elId, stateKey, type]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const eventName = el.tagName === "SELECT" ? "change" : "input";
+        el.addEventListener(eventName, (e) => {
+          if (type === "raw_num") {
+            state[stateKey] = e.target.value === "" ? "" : Math.max(0, Number(e.target.value));
+          } else {
+            state[stateKey] = e.target.value;
+          }
+
+          if (stateKey === "rouletteCostType") {
+            updateRouletteCpLabel();
+          }
+
+          updateCalculationsAndCard();
+        });
+      });
+
+      document.getElementById("weaponSearchInput").addEventListener("input", (e) => {
+        const clearBtn = document.getElementById("clearSearchBtn");
+        clearBtn.classList.toggle("hidden", e.target.value.trim() === "");
+        renderWeaponsList();
+      });
+
+      document.getElementById("categoryFilter").addEventListener("change", () => {
+        renderWeaponsList();
+      });
+    }
+
+    function syncInputsFromState() {
+      document.getElementById("skinNameInput").value = state.skinName || "";
+      document.getElementById("rouletteDate").value = state.rouletteDate || "";
+      document.getElementById("rouletteTotalSpins").value = state.rouletteTotalSpins;
+      document.getElementById("rouletteCurrentSpins").value = state.rouletteCurrentSpins;
+      document.getElementById("rouletteCostType").value = state.rouletteCostType;
+      document.getElementById("rouletteCpValue").value = state.rouletteCpValue;
+
+      document.getElementById("fragItemName").value = state.fragItemName;
+      document.getElementById("fragCurrent").value = state.fragCurrent;
+      document.getElementById("fragTotal").value = state.fragTotal;
+
+      document.getElementById("exchSourceName").value = state.exchSourceName;
+      document.getElementById("exchCostPerTrade").value = state.exchCostPerTrade;
+      document.getElementById("exchRewardPerTrade").value = state.exchRewardPerTrade;
+      document.getElementById("exchCurrentSource").value = state.exchCurrentSource;
+      document.getElementById("exchTargetFragments").value = state.exchTargetFragments;
+
+      document.getElementById("missionDesc").value = state.missionDesc;
+      document.getElementById("missionCurrent").value = state.missionCurrent;
+      document.getElementById("missionTotal").value = state.missionTotal;
+      document.getElementById("missionUnit").value = state.missionUnit;
+
+      document.getElementById("tacticalNotes").value = state.tacticalNotes || "";
+
+      updateRouletteCpLabel();
+      setGrindMode(state.grindMode);
+    }
+
+    function updateRouletteCpLabel() {
+      const label = document.getElementById("rouletteCpLabel");
+      label.textContent = state.rouletteCostType === "per_spin" ? "CP por giro" : "CP restantes";
+    }
+
+    // =========================================================================
+    // 5. RENDERIZADO DE RAREZAS Y ARMAS
+    // =========================================================================
+    function filterRarityGroup(group) {
+      state.rarityGroupFilter = group;
+      document.querySelectorAll(".rarity-group-btn").forEach(btn => {
+        btn.classList.remove("bg-slate-800", "text-white", "border-slate-700");
+        btn.classList.add("bg-codm-bg", "text-slate-400", "border-codm-border");
+      });
+
+      const activeId = group === "all" ? "rGroupAll" : group === "plano" ? "rGroupPlano" : "rGroupCamo";
+      const activeBtn = document.getElementById(activeId);
+      activeBtn.classList.remove("bg-codm-bg", "text-slate-400", "border-codm-border");
+      activeBtn.classList.add("bg-slate-800", "text-white", "border-slate-700");
+
+      renderRarities();
+    }
+
+    function renderRarities() {
+      const grid = document.getElementById("rarityGrid");
+      grid.innerHTML = "";
+
+      const filtered = CODM_RARITIES.filter(r => {
+        if (state.rarityGroupFilter === "all") return true;
+        return r.tipo === state.rarityGroupFilter;
+      });
+
+      filtered.forEach(rarity => {
+        const isSelected = rarity.id === state.rarityId;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.onclick = () => selectRarity(rarity.id);
+        btn.className = `flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold border transition cursor-pointer ${
+          isSelected
+            ? "bg-codm-card text-white shadow-md scale-[1.01]"
+            : "bg-codm-bg/80 text-slate-300 hover:bg-codm-card/70 border-codm-border"
+        }`;
+
+        if (isSelected) {
+          btn.style.borderColor = rarity.color;
+          btn.style.boxShadow = `0 0 12px -3px ${rarity.color}66`;
+        }
+
+        btn.innerHTML = `
+          <span class="w-3 h-3 rounded-full shrink-0 border border-white/20" style="background-color: ${rarity.color};"></span>
+          <span class="truncate">${rarity.nombre}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectRarity(rarityId) {
+      state.rarityId = rarityId;
+      renderRarities();
+      updateCalculationsAndCard();
+    }
+
+    function populateCategories() {
+      const select = document.getElementById("categoryFilter");
+      const currentVal = select.value;
+      const categories = [...new Set(loadedWeapons.map(a => a.categoria))];
+
+      select.innerHTML = `<option value="ALL">Todas (${loadedWeapons.length})</option>`;
+      categories.forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        select.appendChild(opt);
+      });
+
+      if ([...select.options].some(o => o.value === currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function clearWeaponSearch() {
+      const input = document.getElementById("weaponSearchInput");
+      input.value = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      renderWeaponsList();
+    }
+
+    function renderWeaponsList() {
+      const container = document.getElementById("weaponListContainer");
+      const query = document.getElementById("weaponSearchInput").value.trim().toLowerCase();
+      const category = document.getElementById("categoryFilter").value;
+
+      container.innerHTML = "";
+
+      if (!fileDetectionState.detected || loadedWeapons.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-6 px-3 text-center text-xs text-slate-400 space-y-2">
+            <div><i class="fa-solid fa-file-circle-xmark text-red-400 text-base mr-1"></i> <strong>Archivo armas.js no detectado</strong></div>
+            <p class="text-[11px] text-slate-500">Sube <code class="text-slate-300">armas.js</code> a GitHub o cárgalo en la pestaña <strong>"Archivo armas.js"</strong> para ver la lista de armas.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const filtered = loadedWeapons.filter(w => {
+        const matchesCat = category === "ALL" || w.categoria === category;
+        const matchesQuery = !query || w.nombre.toLowerCase().includes(query) || w.categoria.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-6 text-center text-xs text-slate-500">
+            No se encontraron armas con "<span class="text-slate-300">${escapeHTML(query)}</span>".
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(weapon => {
+        const isSelected = weapon.nombre === state.weaponName;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.onclick = () => selectWeapon(weapon);
+        btn.className = `px-2.5 py-2 rounded-lg text-left transition flex flex-col justify-center border cursor-pointer ${
+          isSelected
+            ? "bg-amber-500/15 border-amber-500/60 text-white"
+            : "bg-codm-panel/60 border-transparent hover:border-codm-border text-slate-300 hover:text-white"
+        }`;
+
+        btn.innerHTML = `
+          <span class="text-xs font-bold truncate">${escapeHTML(weapon.nombre)}</span>
+          <span class="text-[10px] text-slate-500 truncate">${escapeHTML(weapon.categoria)}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function selectWeapon(weapon) {
+      state.weaponName = weapon.nombre;
+      state.weaponCategory = weapon.categoria;
+      renderWeaponsList();
+      updateCalculationsAndCard();
+    }
+
+    // =========================================================================
+    // 6. CAMBIO DE MODO DE GRINDEO Y CÁLCULOS AUTOMÁTICOS
+    // =========================================================================
+    function setGrindMode(mode) {
+      state.grindMode = mode;
+
+      document.querySelectorAll(".grind-mode-btn").forEach(btn => {
+        btn.classList.remove("bg-codm-card", "text-amber-400", "border", "border-amber-500/30", "shadow");
+        btn.classList.add("text-slate-400");
+      });
+
+      const btnMap = {
+        roulette: "modeBtnRoulette",
+        fragments: "modeBtnFragments",
+        exchange: "modeBtnExchange",
+        missions: "modeBtnMissions"
+      };
+      const activeBtn = document.getElementById(btnMap[mode]);
+      if (activeBtn) {
+        activeBtn.classList.remove("text-slate-400");
+        activeBtn.classList.add("bg-codm-card", "text-amber-400", "border", "border-amber-500/30", "shadow");
+      }
+
+      document.getElementById("panelRoulette").classList.toggle("hidden", mode !== "roulette");
+      document.getElementById("panelFragments").classList.toggle("hidden", mode !== "fragments");
+      document.getElementById("panelExchange").classList.toggle("hidden", mode !== "exchange");
+      document.getElementById("panelMissions").classList.toggle("hidden", mode !== "missions");
+
+      updateCalculationsAndCard();
+    }
+
+    function updateCalculationsAndCard() {
+      const rarityObj = CODM_RARITIES.find(r => r.id === state.rarityId) || CODM_RARITIES[0];
+      const color = rarityObj.color;
+      const rarityName = rarityObj.nombre;
+
+      // Etiqueta de rareza en formulario
+      const selectedRarityLabel = document.getElementById("selectedRarityLabel");
+      selectedRarityLabel.textContent = rarityName;
+      selectedRarityLabel.style.backgroundColor = `${color}22`;
+      selectedRarityLabel.style.color = color;
+
+      // Badge de arma seleccionada en formulario
+      const weaponBadge = document.getElementById("selectedWeaponBadge");
+      if (state.weaponName) {
+        weaponBadge.textContent = state.weaponName;
+        weaponBadge.className = "text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg";
+      } else {
+        weaponBadge.textContent = "Sin seleccionar";
+        weaponBadge.className = "text-xs font-semibold text-slate-400 bg-codm-bg border border-codm-border px-2.5 py-1 rounded-lg";
+      }
+
+      // Estilos dinámicos de la tarjeta
+      const card = document.getElementById("summaryCard");
+      card.style.borderColor = color;
+      card.style.boxShadow = `0 0 32px -8px ${color}55`;
+      document.getElementById("cardTopGlow").style.backgroundColor = color;
+
+      const badge = document.getElementById("cardRarityBadge");
+      badge.style.backgroundColor = `${color}24`;
+      badge.style.color = color;
+      badge.style.borderColor = `${color}70`;
+      document.getElementById("cardRarityDot").style.backgroundColor = color;
+      document.getElementById("cardRarityText").textContent = rarityName.toUpperCase();
+
+      // Arma y Skin opcional (Sin Nick)
+      document.getElementById("cardWeaponCategory").textContent = state.weaponCategory || "Categoría";
+      document.getElementById("cardWeaponName").textContent = state.weaponName || "Selecciona un arma";
+
+      const skinContainer = document.getElementById("cardSkinContainer");
+      const skinNameEl = document.getElementById("cardSkinName");
+      if (state.skinName && state.skinName.trim() !== "") {
+        skinContainer.classList.remove("hidden");
+        skinNameEl.textContent = state.skinName.trim();
+        skinNameEl.style.color = color;
+      } else {
+        skinContainer.classList.add("hidden");
+      }
+
+      // Notas tácticas
+      const notesBox = document.getElementById("cardNotesBox");
+      if (state.tacticalNotes && state.tacticalNotes.trim() !== "") {
+        notesBox.classList.remove("hidden");
+        document.getElementById("cardNotesText").textContent = state.tacticalNotes.trim();
+      } else {
+        notesBox.classList.add("hidden");
+      }
+
+      const progressBar = document.getElementById("cardProgressBar");
+      progressBar.style.backgroundColor = color;
+
+      // --- MODO 1: RULETA ---
+      if (state.grindMode === "roulette") {
+        const total = Number(state.rouletteTotalSpins) || 0;
+        const current = Number(state.rouletteCurrentSpins) || 0;
+        const left = Math.max(0, total - current);
+        const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+
+        const cpVal = Number(state.rouletteCpValue) || 0;
+        const totalCpLeft = state.rouletteCostType === "per_spin" ? left * cpVal : cpVal;
+
+        document.getElementById("calcSpinsLeft").textContent = `${left} ${left === 1 ? "giro" : "giros"}`;
+        document.getElementById("calcCpLeft").textContent = `${totalCpLeft.toLocaleString("es-ES")} CP`;
+
+        document.getElementById("cardMethodTitle").innerHTML = `<i class="fa-solid fa-dharmachakra" style="color:${color}"></i> Sorteo / Ruleta`;
+        document.getElementById("cardProgressRatio").textContent = `${current} / ${total} giros`;
+        progressBar.style.width = `${pct}%`;
+
+        document.getElementById("cardStat1Label").textContent = "Giros faltantes";
+        document.getElementById("cardStat1Value").textContent = total > 0 && left === 0 ? "¡Completado!" : `${left} ${left === 1 ? "giro" : "giros"}`;
+
+        document.getElementById("cardStat2Label").textContent = "CP Restantes";
+        document.getElementById("cardStat2Value").textContent = `${totalCpLeft.toLocaleString("es-ES")} CP`;
+
+        const dateText = state.rouletteDate ? formatDateES(state.rouletteDate) : "Sin fecha fijada";
+        document.getElementById("cardExtraLeft").innerHTML = `<i class="fa-regular fa-calendar mr-1 text-slate-400"></i> ${dateText}`;
+        document.getElementById("cardExtraRight").textContent = `${pct}%`;
+
+      // --- MODO 2: FRAGMENTOS ---
+      } else if (state.grindMode === "fragments") {
+        const total = Number(state.fragTotal) || 0;
+        const current = Number(state.fragCurrent) || 0;
+        const left = Math.max(0, total - current);
+        const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+        const itemLabel = state.fragItemName.trim() || "Fragmentos";
+
+        document.getElementById("calcFragLeft").textContent = `${left} piezas`;
+        document.getElementById("calcFragPercent").textContent = `${pct}%`;
+
+        document.getElementById("cardMethodTitle").innerHTML = `<i class="fa-solid fa-puzzle-piece" style="color:${color}"></i> Fragmentos`;
+        document.getElementById("cardProgressRatio").textContent = `${current} / ${total}`;
+        progressBar.style.width = `${pct}%`;
+
+        document.getElementById("cardStat1Label").textContent = "Faltantes";
+        document.getElementById("cardStat1Value").textContent = total > 0 && left === 0 ? "¡Listo!" : `${left} piezas`;
+
+        document.getElementById("cardStat2Label").textContent = "Progreso";
+        document.getElementById("cardStat2Value").textContent = `${pct}%`;
+
+        document.getElementById("cardExtraLeft").innerHTML = `<i class="fa-solid fa-cubes mr-1 text-slate-400"></i> ${escapeHTML(itemLabel)}`;
+        document.getElementById("cardExtraRight").textContent = `${pct}%`;
+
+      // --- MODO 3: INTERCAMBIO ---
+      } else if (state.grindMode === "exchange") {
+        const sourceName = state.exchSourceName.trim() || "Objeto de intercambio";
+        const costPerTrade = Math.max(1, Number(state.exchCostPerTrade) || 0);
+        const rewardPerTrade = Math.max(1, Number(state.exchRewardPerTrade) || 0);
+        const currentSource = Number(state.exchCurrentSource) || 0;
+        const targetFrags = Number(state.exchTargetFragments) || 0;
+
+        // Cuántos canjes completos puedes hacer con lo que tienes
+        const hasValidRatio = Number(state.exchCostPerTrade) > 0 && Number(state.exchRewardPerTrade) > 0;
+        const possibleTrades = hasValidRatio ? Math.floor(currentSource / costPerTrade) : 0;
+        const redeemableFrags = possibleTrades * rewardPerTrade;
+
+        // Cuántos canjes en total pide la meta y cuántos objetos se necesitan en total
+        const totalTradesNeeded = hasValidRatio && targetFrags > 0 ? Math.ceil(targetFrags / rewardPerTrade) : 0;
+        const totalSourceRequired = totalTradesNeeded * costPerTrade;
+        const missingSource = Math.max(0, totalSourceRequired - currentSource);
+        const pct = totalSourceRequired > 0 ? Math.min(100, Math.round((currentSource / totalSourceRequired) * 100)) : 0;
+        const canComplete = targetFrags > 0 && hasValidRatio && redeemableFrags >= targetFrags;
+
+        // Actualizar formulario
+        document.getElementById("calcExchRedeemable").textContent = `${redeemableFrags} frag.`;
+        document.getElementById("calcExchMissingSource").textContent = `${missingSource.toLocaleString("es-ES")} obj.`;
+        const statusEl = document.getElementById("calcExchStatus");
+        if (canComplete) {
+          statusEl.textContent = "¡Alcanza para canjear!";
+          statusEl.className = "font-tactical font-bold text-lg text-emerald-400";
+        } else {
+          statusEl.textContent = targetFrags > 0 ? `Faltan ${Math.max(0, targetFrags - redeemableFrags)} frag.` : "Pendiente";
+          statusEl.className = "font-tactical font-bold text-lg text-amber-400";
+        }
+
+        // Actualizar tarjeta
+        document.getElementById("cardMethodTitle").innerHTML = `<i class="fa-solid fa-arrows-rotate" style="color:${color}"></i> Intercambio`;
+        document.getElementById("cardProgressRatio").textContent = `${redeemableFrags} / ${targetFrags} frag.`;
+        progressBar.style.width = `${pct}%`;
+
+        document.getElementById("cardStat1Label").textContent = "Canjeables ahora";
+        document.getElementById("cardStat1Value").textContent = `${redeemableFrags} frag.`;
+
+        document.getElementById("cardStat2Label").textContent = canComplete ? "Estado" : "Objetos faltantes";
+        document.getElementById("cardStat2Value").textContent = canComplete ? "¡Completado!" : `${missingSource.toLocaleString("es-ES")}`;
+
+        const ratioText = hasValidRatio ? `Tasa: ${costPerTrade} = ${rewardPerTrade} frag.` : "Define tasa de cambio";
+        document.getElementById("cardExtraLeft").innerHTML = `<i class="fa-solid fa-repeat mr-1 text-slate-400"></i> ${escapeHTML(sourceName)} (${ratioText})`;
+        document.getElementById("cardExtraRight").textContent = `${pct}%`;
+
+      // --- MODO 4: MISIONES ---
+      } else if (state.grindMode === "missions") {
+        const total = Number(state.missionTotal) || 0;
+        const current = Number(state.missionCurrent) || 0;
+        const left = Math.max(0, total - current);
+        const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+        const unit = state.missionUnit.trim() || "retos";
+        const desc = state.missionDesc.trim() || "Reto de camuflaje";
+
+        document.getElementById("calcMissionLeft").textContent = `${left} ${unit}`;
+        document.getElementById("calcMissionPercent").textContent = `${pct}%`;
+
+        document.getElementById("cardMethodTitle").innerHTML = `<i class="fa-solid fa-bullseye" style="color:${color}"></i> Misión / Reto`;
+        document.getElementById("cardProgressRatio").textContent = `${current} / ${total} ${unit}`;
+        progressBar.style.width = `${pct}%`;
+
+        document.getElementById("cardStat1Label").textContent = "Pendiente";
+        document.getElementById("cardStat1Value").textContent = total > 0 && left === 0 ? "¡Completado!" : `${left} ${unit}`;
+
+        document.getElementById("cardStat2Label").textContent = "Avance";
+        document.getElementById("cardStat2Value").textContent = `${pct}%`;
+
+        document.getElementById("cardExtraLeft").innerHTML = `<i class="fa-solid fa-crosshairs mr-1 text-slate-400"></i> ${escapeHTML(desc)}`;
+        document.getElementById("cardExtraRight").textContent = `${pct}%`;
+      }
+
+      const now = new Date();
+      document.getElementById("cardTimestamp").textContent = now.toLocaleDateString("es-ES", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+    }
+
+    // =========================================================================
+    // 7. EXPORTAR TARJETA (PNG) Y MODO CAPTURA LIMPIA
+    // =========================================================================
+    async function downloadSummaryPNG() {
+      const cardElement = document.getElementById("summaryCard");
+      showToast("Generando imagen PNG...", "info");
+
+      try {
+        const canvas = await html2canvas(cardElement, {
+          backgroundColor: "#0d1017",
+          scale: 2.5,
+          useCORS: true,
+          logging: false
+        });
+
+        const link = document.createElement("a");
+        const safeWeapon = (state.weaponName || "CODM").replace(/[^a-zA-Z0-9_-]/g, "_");
+        link.download = `CODM_Grind_${safeWeapon}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+
+        showToast("¡Tarjeta descargada en PNG!", "success");
+      } catch (err) {
+        console.error("Error exportando PNG:", err);
+        showToast("No se pudo generar el PNG. Usa Modo Captura.", "error");
+      }
+    }
+
+    function openCaptureModal() {
+      const cardClone = document.getElementById("summaryCard").cloneNode(true);
+      cardClone.id = "summaryCardClone";
+      const container = document.getElementById("captureModalContent");
+      container.innerHTML = "";
+      container.appendChild(cardClone);
+
+      document.getElementById("captureModal").classList.remove("hidden");
+    }
+
+    function closeCaptureModal() {
+      document.getElementById("captureModal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 8. LISTA DE GRINDEOS ACTIVOS GUARDADOS
+    // =========================================================================
+    function saveToActiveGoals() {
+      if (!state.weaponName) {
+        showToast("Selecciona primero un arma antes de guardar", "error");
+        return;
+      }
+
+      const rarityObj = CODM_RARITIES.find(r => r.id === state.rarityId) || CODM_RARITIES[0];
+      const newGoal = {
+        id: Date.now().toString(),
+        savedAt: new Date().toLocaleDateString("es-ES", { day: "2-digit", month: "short" }),
+        rarityColor: rarityObj.color,
+        rarityName: rarityObj.nombre,
+        snapshot: JSON.parse(JSON.stringify(state))
+      };
+
+      savedGoals.unshift(newGoal);
+      if (savedGoals.length > 15) savedGoals.pop();
+
+      localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(savedGoals));
+      renderSavedGoals();
+      showToast(`Guardado: ${state.weaponName} (${newGoal.rarityName})`, "success");
+    }
+
+    function loadGoal(goalId) {
+      const found = savedGoals.find(g => g.id === goalId);
+      if (!found) return;
+
+      state = { ...state, ...found.snapshot };
+      syncInputsFromState();
+      renderRarities();
+      renderWeaponsList();
+      updateCalculationsAndCard();
+      showToast(`Cargado: ${state.weaponName}`, "info");
+    }
+
+    function deleteGoal(goalId, event) {
+      event.stopPropagation();
+      savedGoals = savedGoals.filter(g => g.id !== goalId);
+      localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(savedGoals));
+      renderSavedGoals();
+      showToast("Grindeo eliminado de la lista", "info");
+    }
+
+    function renderSavedGoals() {
+      const list = document.getElementById("savedGoalsList");
+      document.getElementById("savedCountBadge").textContent = savedGoals.length;
+
+      if (savedGoals.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-5 px-3 border border-dashed border-codm-border rounded-xl text-xs text-slate-500">
+            Aún no has guardado grindeos. Configura un arma arriba y pulsa <strong>"Guardar en Mis Grindeos Activos"</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = "";
+      savedGoals.forEach(goal => {
+        const s = goal.snapshot;
+        let subtitle = "";
+        if (s.grindMode === "roulette") {
+          subtitle = `Ruleta: ${s.rouletteCurrentSpins || 0}/${s.rouletteTotalSpins || 0} giros`;
+        } else if (s.grindMode === "fragments") {
+          subtitle = `Fragmentos: ${s.fragCurrent || 0}/${s.fragTotal || 0}`;
+        } else if (s.grindMode === "exchange") {
+          subtitle = `Intercambio: ${s.exchCurrentSource || 0} ${s.exchSourceName || "obj."}`;
+        } else {
+          subtitle = `Reto: ${s.missionCurrent || 0}/${s.missionTotal || 0} ${s.missionUnit || ""}`;
+        }
+
+        const item = document.createElement("div");
+        item.onclick = () => loadGoal(goal.id);
+        item.className = "group flex items-center justify-between gap-2 p-2.5 rounded-xl bg-codm-bg hover:bg-codm-card border border-codm-border transition cursor-pointer";
+
+        item.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-8 rounded-full shrink-0" style="background-color: ${goal.rarityColor};"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-white truncate">${escapeHTML(s.weaponName)}</span>
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded" style="background-color: ${goal.rarityColor}22; color: ${goal.rarityColor};">
+                  ${escapeHTML(goal.rarityName)}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-400 truncate">
+                ${s.skinName ? `<span class="text-slate-300">${escapeHTML(s.skinName)}</span> • ` : ""}${escapeHTML(subtitle)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="deleteGoal('${goal.id}', event)"
+            class="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer"
+            title="Eliminar"
+          >
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    // =========================================================================
+    // 9. PESTAÑAS
+    // =========================================================================
+    function switchTab(tab) {
+      const isTracker = tab === "tracker";
+      document.getElementById("viewTracker").classList.toggle("hidden", !isTracker);
+      document.getElementById("viewGithub").classList.toggle("hidden", isTracker);
+
+      const btnTracker = document.getElementById("tabTrackerBtn");
+      const btnGithub = document.getElementById("tabGithubBtn");
+
+      if (isTracker) {
+        btnTracker.classList.add("bg-codm-card", "text-white", "shadow");
+        btnTracker.classList.remove("text-slate-400");
+        btnGithub.classList.remove("bg-codm-card", "text-white", "shadow");
+        btnGithub.classList.add("text-slate-400");
+      } else {
+        btnGithub.classList.add("bg-codm-card", "text-white", "shadow");
+        btnGithub.classList.remove("text-slate-400");
+        btnTracker.classList.remove("bg-codm-card", "text-white", "shadow");
+        btnTracker.classList.add("text-slate-400");
+      }
+    }
+
+    // =========================================================================
+    // 10. UTILIDADES (TOASTS, FORMATEO Y SEGURIDAD XSS)
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+
+      const styles = {
+        success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+        error: "bg-red-950/95 border-red-500/50 text-red-200",
+        info: "bg-slate-900/95 border-amber-500/50 text-slate-100"
+      };
+
+      const icons = {
+        success: "fa-circle-check text-emerald-400",
+        error: "fa-circle-exclamation text-red-400",
+        info: "fa-crosshairs text-amber-400"
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md animate-fade-slide ${styles[type] || styles.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        toast.style.transition = "all 0.2s ease";
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    function formatDateES(dateStr) {
+      if (!dateStr) return "";
+      const [year, month, day] = dateStr.split("-");
+      const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+      return `${day} ${months[parseInt(month, 10) - 1]} ${year}`;
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
