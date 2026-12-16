@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CODM Grind Tracker // Planificador Táctico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --rarity-color: #ef4444;
+      --rarity-glow: rgba(239, 68, 68, 0.28);
+      --rarity-bg: rgba(239, 68, 68, 0.10);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(245, 158, 11, 0.05), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.05), transparent 35%);
+    }
+    .font-tactical {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    .card-panel {
+      background: linear-gradient(180deg, #131822 0%, #0f131b 100%);
+      border: 1px solid #1e2636;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .rarity-dynamic-border {
+      border-color: var(--rarity-color) !important;
+      box-shadow: 0 0 28px var(--rarity-glow), inset 0 0 20px var(--rarity-bg);
+    }
+    .rarity-dynamic-text {
+      color: var(--rarity-color) !important;
+    }
+    .rarity-dynamic-badge {
+      background-color: var(--rarity-bg);
+      border: 1px solid var(--rarity-color);
+      color: var(--rarity-color);
+    }
+    .rarity-dynamic-bar {
+      background-color: var(--rarity-color);
+      box-shadow: 0 0 12px var(--rarity-glow);
+    }
+    .input-tactical {
+      background-color: #0a0d13;
+      border: 1px solid #242e42;
+      color: #f1f5f9;
+      transition: all 0.15s ease;
+    }
+    .input-tactical:focus {
+      outline: none;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+    }
+    .input-tactical::placeholder {
+      color: #475569;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #242e42;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374663;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior -->
+  <header class="border-b border-slate-800/80 bg-[#0d1119]/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8"></circle>
+            <line x1="12" y1="2" x2="12" y2="6"></line>
+            <line x1="12" y1="18" x2="12" y2="22"></line>
+            <line x1="2" y1="12" x2="6" y2="12"></line>
+            <line x1="18" y1="12" x2="22" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-tactical text-lg sm:text-xl font-bold tracking-wider text-white uppercase">CODM Grind Tracker</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">V1.1</span>
+          </div>
+          <p class="text-xs text-slate-400">Planificador táctico de planos, sorteos y camuflajes</p>
+        </div>
+      </div>
+
+      <!-- Indicador automático de estado de lista -->
+      <div id="dbStatusPill" class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-300">
+        <span id="dbStatusDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+        <span id="dbStatusText">La lista de armas de CODM no se ha cargado</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Columna Izquierda: Configuración -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- Paso 1: Rareza / Camuflaje -->
+        <section class="card-panel rounded-xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-400 font-tactical font-bold text-xs flex items-center justify-center border border-amber-500/40">1</span>
+              <h2 class="font-tactical text-base font-bold uppercase tracking-wide text-white">Rareza o Camuflaje</h2>
+            </div>
+            <span id="selectedRarityLabel" class="text-xs font-tactical font-bold uppercase px-2.5 py-0.5 rounded rarity-dynamic-badge">Mítica</span>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 mb-3">
+            <button type="button" data-rfilter="all" class="rfilter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-white border border-slate-700">Todas</button>
+            <button type="button" data-rfilter="rarity" class="rfilter-btn px-2.5 py-1 rounded text-xs font-medium bg-[#0a0d13] text-slate-400 border border-slate-800 hover:text-slate-200">Rarezas de Plano</button>
+            <button type="button" data-rfilter="camo" class="rfilter-btn px-2.5 py-1 rounded text-xs font-medium bg-[#0a0d13] text-slate-400 border border-slate-800 hover:text-slate-200">Camuflajes</button>
+          </div>
+
+          <div id="rarityGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </section>
+
+        <!-- Paso 2: Selección de Arma -->
+        <section class="card-panel rounded-xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-400 font-tactical font-bold text-xs flex items-center justify-center border border-amber-500/40">2</span>
+              <h2 class="font-tactical text-base font-bold uppercase tracking-wide text-white">Selección de Arma</h2>
+            </div>
+            <span id="selectedWeaponPill" class="text-xs text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded">Sin seleccionar</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+              <label for="categoryFilter" class="block text-xs text-slate-400 mb-1">Categoría</label>
+              <select id="categoryFilter" class="input-tactical w-full rounded-lg px-3 py-2 text-sm">
+                <option value="all">Todas (0)</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="weaponSearch" class="block text-xs text-slate-400 mb-1">Buscar arma base</label>
+              <input id="weaponSearch" type="text" placeholder="Escribe el nombre del arma..." class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <!-- Lista de resultados -->
+          <div id="weaponListContainer" class="max-h-44 overflow-y-auto rounded-lg border border-slate-800/90 bg-[#090c11] p-1.5 space-y-1 mb-3">
+            <div class="text-center py-6 px-3 text-xs text-slate-500">
+              Esperando carga automática de la lista de armas...
+            </div>
+          </div>
+
+          <!-- Nombre de skin opcional -->
+          <div>
+            <label for="skinNameInput" class="block text-xs text-slate-400 mb-1">Nombre del aspecto o skin (opcional)</label>
+            <input id="skinNameInput" type="text" placeholder="Nombre del aspecto o skin" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </section>
+
+        <!-- Paso 3: Método de Grindeo -->
+        <section class="card-panel rounded-xl p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-400 font-tactical font-bold text-xs flex items-center justify-center border border-amber-500/40">3</span>
+            <h2 class="font-tactical text-base font-bold uppercase tracking-wide text-white">Método de Grindeo</h2>
+          </div>
+
+          <!-- Pestañas de método -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+            <button type="button" data-method="ruleta" class="method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-amber-500/60 bg-amber-500/15 text-amber-300 transition">Ruleta / Sorteo</button>
+            <button type="button" data-method="fragmentos" class="method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-slate-800 bg-[#0a0d13] text-slate-400 hover:text-slate-200 transition">Fragmentos</button>
+            <button type="button" data-method="intercambio" class="method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-slate-800 bg-[#0a0d13] text-slate-400 hover:text-slate-200 transition">Intercambio</button>
+            <button type="button" data-method="misiones" class="method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-slate-800 bg-[#0a0d13] text-slate-400 hover:text-slate-200 transition">Misiones / Retos</button>
+          </div>
+
+          <!-- Panel Ruleta -->
+          <div id="panel-ruleta" class="method-panel space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="ruletaDate" class="block text-xs text-slate-400 mb-1">Fecha de salida o regreso</label>
+                <input id="ruletaDate" type="date" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="ruletaCostPerSpin" class="block text-xs text-slate-400 mb-1">Costo promedio por giro (CP)</label>
+                <input id="ruletaCostPerSpin" type="number" min="0" placeholder="Costo en CP por giro" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="ruletaTotalSpins" class="block text-xs text-slate-400 mb-1">Total de giros</label>
+                <input id="ruletaTotalSpins" type="number" min="1" placeholder="Cantidad total de giros" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="ruletaCurrentSpins" class="block text-xs text-slate-400 mb-1">Giros realizados</label>
+                <input id="ruletaCurrentSpins" type="number" min="0" placeholder="Giros que ya llevas" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel Fragmentos -->
+          <div id="panel-fragmentos" class="method-panel hidden space-y-3">
+            <div>
+              <label for="fragItemName" class="block text-xs text-slate-400 mb-1">Nombre del fragmento o pieza</label>
+              <input id="fragItemName" type="text" placeholder="Nombre del fragmento o ficha" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="fragTotal" class="block text-xs text-slate-400 mb-1">Cantidad necesaria</label>
+                <input id="fragTotal" type="number" min="1" placeholder="Meta total requerida" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="fragCurrent" class="block text-xs text-slate-400 mb-1">Cantidad actual</label>
+                <input id="fragCurrent" type="number" min="0" placeholder="Cantidad que ya tienes" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel Intercambio -->
+          <div id="panel-intercambio" class="method-panel hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="exchSourceName" class="block text-xs text-slate-400 mb-1">Objeto o ficha que entregas</label>
+                <input id="exchSourceName" type="text" placeholder="Nombre del objeto a entregar" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="exchTargetName" class="block text-xs text-slate-400 mb-1">Objeto que recibes</label>
+                <input id="exchTargetName" type="text" placeholder="Nombre del objeto que buscas" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="exchGiveRatio" class="block text-xs text-slate-400 mb-1">Cuántos entregas por canje</label>
+                <input id="exchGiveRatio" type="number" min="1" placeholder="Cantidad entregada" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="exchReceiveRatio" class="block text-xs text-slate-400 mb-1">Cuántos recibes por canje</label>
+                <input id="exchReceiveRatio" type="number" min="1" placeholder="Cantidad recibida" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="exchCurrentSource" class="block text-xs text-slate-400 mb-1">Objetos de entrega que tienes</label>
+                <input id="exchCurrentSource" type="number" min="0" placeholder="Cantidad disponible" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="exchTargetGoal" class="block text-xs text-slate-400 mb-1">Meta total del objeto buscado</label>
+                <input id="exchTargetGoal" type="number" min="1" placeholder="Meta total a conseguir" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel Misiones / Retos -->
+          <div id="panel-misiones" class="method-panel hidden space-y-3">
+            <div>
+              <label for="missionDesc" class="block text-xs text-slate-400 mb-1">Descripción de la misión o reto</label>
+              <input id="missionDesc" type="text" placeholder="Describe el reto o condición" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="missionTotal" class="block text-xs text-slate-400 mb-1">Meta del reto</label>
+                <input id="missionTotal" type="number" min="1" placeholder="Objetivo numérico" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="missionCurrent" class="block text-xs text-slate-400 mb-1">Progreso actual</label>
+                <input id="missionCurrent" type="number" min="0" placeholder="Avance completado" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Nota adicional opcional -->
+          <div class="mt-3 pt-3 border-t border-slate-800/80">
+            <label for="extraNotes" class="block text-xs text-slate-400 mb-1">Notas adicionales (opcional)</label>
+            <input id="extraNotes" type="text" placeholder="Anotación extra sobre este objetivo" class="input-tactical w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </section>
+
+        <!-- Botón limpiar formulario -->
+        <div class="flex justify-end">
+          <button type="button" id="resetFormBtn" class="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white bg-slate-900 border border-slate-800 hover:border-slate-700 transition">
+            Limpiar todos los campos
+          </button>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Tarjeta de Resumen -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+        <div id="summaryCard" class="card-panel rarity-dynamic-border rounded-2xl p-6 relative overflow-hidden transition-all duration-300">
+          <!-- Cabecera de tarjeta -->
+          <div class="flex items-start justify-between gap-2 pb-4 border-b border-slate-800/90">
+            <div>
+              <span class="text-[11px] font-tactical uppercase tracking-widest text-slate-400 block">Call of Duty: Mobile</span>
+              <h3 id="cardWeaponName" class="font-tactical text-2xl sm:text-3xl font-bold text-white tracking-wide mt-0.5">Arma sin seleccionar</h3>
+              <p id="cardWeaponCategory" class="text-xs text-slate-400 mt-0.5">Selecciona un arma de la lista</p>
+            </div>
+            <span id="cardRarityBadge" class="rarity-dynamic-badge font-tactical text-xs font-bold uppercase px-3 py-1 rounded-md tracking-wider shrink-0">
+              Mítica
+            </span>
+          </div>
+
+          <!-- Aspecto / Skin opcional -->
+          <div id="cardSkinRow" class="hidden mt-3 px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-800/90 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Aspecto / Skin</span>
+            <span id="cardSkinName" class="text-xs font-semibold rarity-dynamic-text"></span>
+          </div>
+
+          <!-- Detalles del método -->
+          <div class="mt-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Método de obtención</span>
+              <span id="cardMethodBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">Ruleta / Sorteo</span>
+            </div>
+
+            <div id="cardMethodDetails" class="rounded-xl bg-[#090c11] border border-slate-800/90 p-3.5 space-y-2 text-xs">
+              <p class="text-slate-500">Completa los datos del método de grindeo para ver el cálculo.</p>
+            </div>
+
+            <!-- Barra de progreso -->
+            <div id="cardProgressWrap" class="hidden space-y-1.5 pt-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-400">Progreso estimado</span>
+                <span id="cardProgressPct" class="font-tactical font-bold rarity-dynamic-text">0%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                <div id="cardProgressBar" class="rarity-dynamic-bar h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Nota extra -->
+            <div id="cardNotesWrap" class="hidden pt-2 border-t border-slate-800/80">
+              <span class="text-[11px] uppercase tracking-wider text-slate-500 block mb-0.5">Nota</span>
+              <p id="cardNotesText" class="text-xs text-slate-300"></p>
+            </div>
+          </div>
+
+          <!-- Pie de tarjeta -->
+          <div class="mt-5 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+            <span>CODM Grind Tracker</span>
+            <span id="cardFooterDate"></span>
+          </div>
+        </div>
+
+        <!-- Botones de acción -->
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" id="downloadPngBtn" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/10">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+            </svg>
+            Descargar PNG
+          </button>
+          <button type="button" id="captureModeBtn" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m0 8v2a2 2 0 01-2 2h-2"></path>
+            </svg>
+            Modo Captura
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Modo Captura -->
+  <div id="captureModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <div id="captureModalSlot" class="w-full max-w-md"></div>
+    <button type="button" id="closeCaptureModal" class="mt-5 px-5 py-2 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700">
+      Cerrar vista de captura
+    </button>
+  </div>
+
+  <!-- Carga automática del archivo externo armas.js -->
+  <script src="./armas.js"></script>
+
+  <script>
+    // Catálogo de rarezas y camuflajes oficiales de CODM
+    const RARITIES = [
+      { id: "mitica", name: "Mítica", type: "rarity", color: "#ef4444" },
+      { id: "prestigio", name: "Prestigio", type: "rarity", color: "#f97316" },
+      { id: "legendaria", name: "Legendaria", type: "rarity", color: "#eab308" },
+      { id: "epica", name: "Épica", type: "rarity", color: "#a855f7" },
+      { id: "rara", name: "Rara", type: "rarity", color: "#3b82f6" },
+      { id: "poco_comun", name: "Poco común", type: "rarity", color: "#22c55e" },
+      { id: "comun", name: "Común", type: "rarity", color: "#94a3b8" },
+      { id: "diamante", name: "Diamante", type: "camo", color: "#38bdf8" },
+      { id: "damasco", name: "Damasco", type: "camo", color: "#6366f1" },
+      { id: "platino", name: "Platino", type: "camo", color: "#cbd5e1" },
+      { id: "oro", name: "Oro", type: "camo", color: "#facc15" },
+      { id: "eter", name: "Cristal de Éter", type: "camo", color: "#c084fc" },
+      { id: "torneo", name: "Torneo", type: "camo", color: "#f43f5e" }
+    ];
+
+    // Estado de la aplicación
+    const state = {
+      weapons: [],
+      lastUpdated: "",
+      selectedRarity: RARITIES[0],
+      rarityFilter: "all",
+      selectedWeapon: null,
+      method: "ruleta"
+    };
+
+    // Formatear fecha YYYY-MM-DD -> DD/MM/YYYY
+    function formatDateEs(rawDate) {
+      if (!rawDate || typeof rawDate !== "string") return "";
+      const clean = rawDate.trim();
+      const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (isoMatch) {
+        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+      }
+      return clean;
+    }
+
+    // Detección automática de armas.js (soporta formato con fecha o arreglo directo)
+    function detectWeaponsDatabase() {
+      const pill = document.getElementById("dbStatusPill");
+      const dot = document.getElementById("dbStatusDot");
+      const text = document.getElementById("dbStatusText");
+
+      let rawSource = window.CODM_ARMAS;
+      let loadedWeapons = [];
+      let updatedDate = "";
+
+      if (Array.isArray(rawSource)) {
+        loadedWeapons = rawSource;
+      } else if (rawSource && typeof rawSource === "object" && Array.isArray(rawSource.armas)) {
+        loadedWeapons = rawSource.armas;
+        updatedDate = rawSource.ultimaActualizacion || rawSource.fecha || "";
+      }
+
+      // Validar elementos
+      loadedWeapons = loadedWeapons.filter(
+        (item) => item && typeof item.nombre === "string" && item.nombre.trim() !== ""
+      );
+
+      if (loadedWeapons.length > 0) {
+        state.weapons = loadedWeapons;
+        state.lastUpdated = formatDateEs(updatedDate);
+
+        pill.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-300";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        text.textContent = state.lastUpdated
+          ? `Lista de armas actualizada el ${state.lastUpdated}`
+          : `Lista de armas cargada (${loadedWeapons.length} armas)`;
+
+        populateCategories();
+        renderWeaponList();
+      } else {
+        state.weapons = [];
+        pill.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-300";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse";
+        text.textContent = "La lista de armas de CODM no se ha cargado";
+        renderWeaponList();
+      }
+    }
+
+    // Poblar categorías dinámicamente
+    function populateCategories() {
+      const select = document.getElementById("categoryFilter");
+      const categories = [...new Set(state.weapons.map((w) => w.categoria || "Sin categoría"))];
+      select.innerHTML = `<option value="all">Todas (${state.weapons.length})</option>`;
+      categories.forEach((cat) => {
+        const count = state.weapons.filter((w) => (w.categoria || "Sin categoría") === cat).length;
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = `${cat} (${count})`;
+        select.appendChild(opt);
+      });
+    }
+
+    // Renderizar botones de rareza
+    function renderRarities() {
+      const grid = document.getElementById("rarityGrid");
+      grid.innerHTML = "";
+      const filtered = RARITIES.filter((r) => state.rarityFilter === "all" || r.type === state.rarityFilter);
+
+      filtered.forEach((r) => {
+        const active = state.selectedRarity.id === r.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border text-left transition ${
+          active
+            ? "bg-slate-800/90 text-white"
+            : "bg-[#0a0d13] text-slate-300 border-slate-800 hover:border-slate-700"
+        }`;
+        if (active) {
+          btn.style.borderColor = r.color;
+          btn.style.boxShadow = `0 0 12px ${r.color}33`;
+        }
+        btn.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${r.color}"></span>
+          <span class="truncate">${r.name}</span>
+        `;
+        btn.addEventListener("click", () => {
+          state.selectedRarity = r;
+          applyRarityTheme();
+          renderRarities();
+          updateSummaryCard();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    // Aplicar variables CSS según rareza seleccionada
+    function applyRarityTheme() {
+      const r = state.selectedRarity;
+      document.documentElement.style.setProperty("--rarity-color", r.color);
+      document.documentElement.style.setProperty("--rarity-glow", `${r.color}44`);
+      document.documentElement.style.setProperty("--rarity-bg", `${r.color}1a`);
+      document.getElementById("selectedRarityLabel").textContent = r.name;
+    }
+
+    // Renderizar lista de armas buscables
+    function renderWeaponList() {
+      const container = document.getElementById("weaponListContainer");
+      const query = document.getElementById("weaponSearch").value.trim().toLowerCase();
+      const cat = document.getElementById("categoryFilter").value;
+
+      if (state.weapons.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 px-3 text-xs text-slate-500">
+            La lista de armas de CODM no se ha cargado. Asegúrate de tener el archivo <code class="text-slate-300">armas.js</code> en la misma carpeta.
+          </div>
+        `;
+        return;
+      }
+
+      const matches = state.weapons.filter((w) => {
+        const wCat = w.categoria || "Sin categoría";
+        const matchCat = cat === "all" || wCat === cat;
+        const matchText = w.nombre.toLowerCase().includes(query);
+        return matchCat && matchText;
+      });
+
+      if (matches.length === 0) {
+        container.innerHTML = `<div class="text-center py-5 text-xs text-slate-500">No se encontraron armas con ese filtro.</div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      matches.forEach((w) => {
+        const isSelected = state.selectedWeapon && state.selectedWeapon.nombre === w.nombre;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = `w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition ${
+          isSelected
+            ? "bg-amber-500/20 border border-amber-500/50 text-white font-semibold"
+            : "hover:bg-slate-800/70 text-slate-300 border border-transparent"
+        }`;
+        item.innerHTML = `
+          <span>${w.nombre}</span>
+          <span class="text-[11px] text-slate-500">${w.categoria || ""}</span>
+        `;
+        item.addEventListener("click", () => {
+          state.selectedWeapon = w;
+          document.getElementById("selectedWeaponPill").textContent = w.nombre;
+          document.getElementById("selectedWeaponPill").className = "text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded";
+          renderWeaponList();
+          updateSummaryCard();
+        });
+        container.appendChild(item);
+      });
+    }
+
+    // Cambiar pestaña de método de grindeo
+    function setMethod(method) {
+      state.method = method;
+      document.querySelectorAll(".method-tab").forEach((btn) => {
+        const active = btn.dataset.method === method;
+        btn.className = active
+          ? "method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-amber-500/60 bg-amber-500/15 text-amber-300 transition"
+          : "method-tab px-3 py-2 rounded-lg text-xs font-semibold border border-slate-800 bg-[#0a0d13] text-slate-400 hover:text-slate-200 transition";
+      });
+
+      document.querySelectorAll(".method-panel").forEach((panel) => {
+        panel.classList.add("hidden");
+      });
+      document.getElementById(`panel-${method}`).classList.remove("hidden");
+      updateSummaryCard();
+    }
+
+    // Actualizar tarjeta de resumen
+    function updateSummaryCard() {
+      const r = state.selectedRarity;
+      document.getElementById("cardRarityBadge").textContent = r.name;
+
+      if (state.selectedWeapon) {
+        document.getElementById("cardWeaponName").textContent = state.selectedWeapon.nombre;
+        document.getElementById("cardWeaponCategory").textContent = state.selectedWeapon.categoria || "Arma de CODM";
+      } else {
+        document.getElementById("cardWeaponName").textContent = "Arma sin seleccionar";
+        document.getElementById("cardWeaponCategory").textContent = "Selecciona un arma de la lista";
+      }
+
+      const skinName = document.getElementById("skinNameInput").value.trim();
+      const skinRow = document.getElementById("cardSkinRow");
+      if (skinName) {
+        skinRow.classList.remove("hidden");
+        document.getElementById("cardSkinName").textContent = skinName;
+      } else {
+        skinRow.classList.add("hidden");
+      }
+
+      const methodNames = {
+        ruleta: "Ruleta / Sorteo",
+        fragmentos: "Fragmentos",
+        intercambio: "Intercambio",
+        misiones: "Misiones / Retos"
+      };
+      document.getElementById("cardMethodBadge").textContent = methodNames[state.method];
+
+      const detailsBox = document.getElementById("cardMethodDetails");
+      const progressWrap = document.getElementById("cardProgressWrap");
+      let pct = null;
+      let html = "";
+
+      if (state.method === "ruleta") {
+        const dateVal = document.getElementById("ruletaDate").value;
+        const costPerSpin = parseFloat(document.getElementById("ruletaCostPerSpin").value);
+        const totalSpins = parseInt(document.getElementById("ruletaTotalSpins").value, 10);
+        const currentSpins = parseInt(document.getElementById("ruletaCurrentSpins").value, 10);
+
+        const rows = [];
+        if (dateVal) {
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Fecha:</span><span class="text-slate-200 font-medium">${formatDateEs(dateVal)}</span></div>`);
+        }
+        if (!isNaN(totalSpins) && totalSpins > 0) {
+          const done = !isNaN(currentSpins) ? Math.max(0, currentSpins) : 0;
+          const left = Math.max(0, totalSpins - done);
+          pct = Math.min(100, Math.round((done / totalSpins) * 100));
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Giros:</span><span class="text-slate-200 font-medium">${done} / ${totalSpins} (faltan ${left})</span></div>`);
+          if (!isNaN(costPerSpin) && costPerSpin > 0) {
+            const cpLeft = left * costPerSpin;
+            rows.push(`<div class="flex justify-between"><span class="text-slate-400">CP restantes estimados:</span><span class="text-amber-300 font-semibold">${cpLeft.toLocaleString()} CP</span></div>`);
+          }
+        } else if (!isNaN(costPerSpin) && costPerSpin > 0) {
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Costo por giro:</span><span class="text-slate-200 font-medium">${costPerSpin.toLocaleString()} CP</span></div>`);
+        }
+        html = rows.length ? rows.join("") : `<p class="text-slate-500">Ingresa los datos de la ruleta para ver el resumen.</p>`;
+      }
+
+      if (state.method === "fragmentos") {
+        const itemName = document.getElementById("fragItemName").value.trim();
+        const total = parseInt(document.getElementById("fragTotal").value, 10);
+        const current = parseInt(document.getElementById("fragCurrent").value, 10);
+
+        const rows = [];
+        if (itemName) {
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Recurso:</span><span class="text-slate-200 font-medium">${itemName}</span></div>`);
+        }
+        if (!isNaN(total) && total > 0) {
+          const done = !isNaN(current) ? Math.max(0, current) : 0;
+          const left = Math.max(0, total - done);
+          pct = Math.min(100, Math.round((done / total) * 100));
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Cantidad:</span><span class="text-slate-200 font-medium">${done} / ${total}</span></div>`);
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Faltan:</span><span class="rarity-dynamic-text font-semibold">${left}</span></div>`);
+        }
+        html = rows.length ? rows.join("") : `<p class="text-slate-500">Ingresa la cantidad necesaria y actual de fragmentos.</p>`;
+      }
+
+      if (state.method === "intercambio") {
+        const srcName = document.getElementById("exchSourceName").value.trim() || "Objetos de entrega";
+        const tgtName = document.getElementById("exchTargetName").value.trim() || "Objetos buscados";
+        const giveRatio = parseInt(document.getElementById("exchGiveRatio").value, 10);
+        const recvRatio = parseInt(document.getElementById("exchReceiveRatio").value, 10);
+        const curSrc = parseInt(document.getElementById("exchCurrentSource").value, 10);
+        const goalTgt = parseInt(document.getElementById("exchTargetGoal").value, 10);
+
+        const rows = [];
+        if (!isNaN(giveRatio) && giveRatio > 0 && !isNaN(recvRatio) && recvRatio > 0) {
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Tasa de canje:</span><span class="text-slate-200 font-medium">${giveRatio} ${srcName} = ${recvRatio} ${tgtName}</span></div>`);
+
+          const haveSrc = !isNaN(curSrc) ? Math.max(0, curSrc) : 0;
+          const exchangesAvailable = Math.floor(haveSrc / giveRatio);
+          const equivalentTarget = exchangesAvailable * recvRatio;
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Canjeable ahora:</span><span class="text-slate-200 font-medium">${equivalentTarget} ${tgtName}</span></div>`);
+
+          if (!isNaN(goalTgt) && goalTgt > 0) {
+            const totalExchangesNeeded = Math.ceil(goalTgt / recvRatio);
+            const totalSourceNeeded = totalExchangesNeeded * giveRatio;
+            const sourceLeft = Math.max(0, totalSourceNeeded - haveSrc);
+            pct = Math.min(100, Math.round((Math.min(equivalentTarget, goalTgt) / goalTgt) * 100));
+            rows.push(`<div class="flex justify-between"><span class="text-slate-400">Meta:</span><span class="text-slate-200 font-medium">${goalTgt} ${tgtName} (${totalSourceNeeded} ${srcName})</span></div>`);
+            rows.push(`<div class="flex justify-between"><span class="text-slate-400">Faltan por reunir:</span><span class="rarity-dynamic-text font-semibold">${sourceLeft} ${srcName}</span></div>`);
+          }
+        }
+        html = rows.length ? rows.join("") : `<p class="text-slate-500">Define la proporción de intercambio y tu meta.</p>`;
+      }
+
+      if (state.method === "misiones") {
+        const desc = document.getElementById("missionDesc").value.trim();
+        const total = parseInt(document.getElementById("missionTotal").value, 10);
+        const current = parseInt(document.getElementById("missionCurrent").value, 10);
+
+        const rows = [];
+        if (desc) {
+          rows.push(`<div class="text-slate-200 font-medium mb-1">${desc}</div>`);
+        }
+        if (!isNaN(total) && total > 0) {
+          const done = !isNaN(current) ? Math.max(0, current) : 0;
+          const left = Math.max(0, total - done);
+          pct = Math.min(100, Math.round((done / total) * 100));
+          rows.push(`<div class="flex justify-between"><span class="text-slate-400">Progreso:</span><span class="text-slate-200 font-medium">${done} / ${total} (faltan ${left})</span></div>`);
+        }
+        html = rows.length ? rows.join("") : `<p class="text-slate-500">Escribe la misión o reto y su progreso.</p>`;
+      }
+
+      detailsBox.innerHTML = html;
+
+      if (pct !== null) {
+        progressWrap.classList.remove("hidden");
+        document.getElementById("cardProgressPct").textContent = `${pct}%`;
+        document.getElementById("cardProgressBar").style.width = `${pct}%`;
+      } else {
+        progressWrap.classList.add("hidden");
+      }
+
+      const notes = document.getElementById("extraNotes").value.trim();
+      const notesWrap = document.getElementById("cardNotesWrap");
+      if (notes) {
+        notesWrap.classList.remove("hidden");
+        document.getElementById("cardNotesText").textContent = notes;
+      } else {
+        notesWrap.classList.add("hidden");
+      }
+    }
+
+    // Eventos iniciales
+    document.querySelectorAll(".rfilter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.rarityFilter = btn.dataset.rfilter;
+        document.querySelectorAll(".rfilter-btn").forEach((b) => {
+          b.className = b === btn
+            ? "rfilter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-white border border-slate-700"
+            : "rfilter-btn px-2.5 py-1 rounded text-xs font-medium bg-[#0a0d13] text-slate-400 border border-slate-800 hover:text-slate-200";
+        });
+        renderRarities();
+      });
+    });
+
+    document.querySelectorAll(".method-tab").forEach((btn) => {
+      btn.addEventListener("click", () => setMethod(btn.dataset.method));
+    });
+
+    document.getElementById("categoryFilter").addEventListener("change", renderWeaponList);
+    document.getElementById("weaponSearch").addEventListener("input", renderWeaponList);
+
+    document.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("input", updateSummaryCard);
+    });
+
+    document.getElementById("resetFormBtn").addEventListener("click", () => {
+      document.querySelectorAll("input").forEach((inp) => {
+        inp.value = "";
+      });
+      state.selectedWeapon = null;
+      document.getElementById("selectedWeaponPill").textContent = "Sin seleccionar";
+      document.getElementById("selectedWeaponPill").className = "text-xs text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded";
+      renderWeaponList();
+      updateSummaryCard();
+    });
+
+    // Descargar PNG
+    document.getElementById("downloadPngBtn").addEventListener("click", async () => {
+      const card = document.getElementById("summaryCard");
+      const canvas = await html2canvas(card, {
+        backgroundColor: "#0b0e14",
+        scale: 2
+      });
+      const link = document.createElement("a");
+      const nameSlug = state.selectedWeapon
+        ? state.selectedWeapon.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+        : "codm-grind";
+      link.download = `${nameSlug}-tracker.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    // Modo Captura
+    document.getElementById("captureModeBtn").addEventListener("click", () => {
+      const cardClone = document.getElementById("summaryCard").cloneNode(true);
+      cardClone.removeAttribute("id");
+      const slot = document.getElementById("captureModalSlot");
+      slot.innerHTML = "";
+      slot.appendChild(cardClone);
+      document.getElementById("captureModal").classList.remove("hidden");
+    });
+
+    document.getElementById("closeCaptureModal").addEventListener("click", () => {
+      document.getElementById("captureModal").classList.add("hidden");
+    });
+
+    // Fecha actual en pie de tarjeta
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    document.getElementById("cardFooterDate").textContent = `${dd}/${mm}/${yyyy}`;
+
+    // Inicialización
+    applyRarityTheme();
+    renderRarities();
+    detectWeaponsDatabase();
+    updateSummaryCard();
+  </script>
+</body>
+</html>
